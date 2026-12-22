@@ -773,6 +773,63 @@
 
     .modal-body h3 { margin: 14px 0 4px; font-size: 18px; }
     .modal-body p { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+
+    /* ========== 3枚ぞろい（TRIPLE MATCH）演出 ========== */
+    .triple-flash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 150;
+      background: radial-gradient(circle, rgba(255, 250, 200, 0.9), rgba(255, 115, 0, 0.65), transparent 72%);
+      opacity: 0;
+      animation: tripleFlashAnim 1.1s ease-out forwards;
+    }
+
+    @keyframes tripleFlashAnim {
+      0%   { opacity: 0; transform: scale(0.7); }
+      18%  { opacity: 1; transform: scale(1.1); }
+      100% { opacity: 0; transform: scale(1.35); }
+    }
+
+    .triple-banner {
+      position: fixed;
+      top: 18%;
+      left: 50%;
+      transform: translate(-50%, -20px) scale(0.7);
+      z-index: 160;
+      padding: 14px 28px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #b45309, #f59e0b, #fde047, #f59e0b, #b45309);
+      background-size: 250% 100%;
+      color: #1c1917;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      border: 2px solid #fff7ed;
+      box-shadow: 0 0 30px rgba(251, 191, 36, 0.9), 0 0 60px rgba(249, 115, 22, 0.65);
+      cursor: pointer;
+      animation:
+        tripleBannerIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+        holoShift 2s linear infinite;
+    }
+
+    @keyframes tripleBannerIn {
+      0%   { opacity: 0; transform: translate(-50%, -30px) scale(0.6); }
+      65%  { opacity: 1; transform: translate(-50%, 4px) scale(1.06); }
+      100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+
+    .flip-slot.triple-win .card {
+      animation: tripleCardPulse 0.9s ease-in-out infinite;
+      box-shadow:
+        0 0 26px rgba(253, 224, 71, 0.9),
+        0 0 54px rgba(249, 115, 22, 0.65);
+    }
+
+    @keyframes tripleCardPulse {
+      0%, 100% { transform: scale(1); filter: brightness(1.05); }
+      50%      { transform: scale(1.06); filter: brightness(1.28); }
+    }
   </style>
 </head>
 <body>
@@ -1064,7 +1121,36 @@
       }
       if (currentPull.every((p) => p.flipped)) {
         btnFlipAll.disabled = true;
+        checkTripleMatch();
       }
+    }
+
+    function checkTripleMatch() {
+      if (currentPull.length !== 3) return;
+      const firstId = currentPull[0].card.id;
+      const isTriple = currentPull.every((p) => p.card.id === firstId);
+      if (!isTriple) return;
+
+      // フラッシュ
+      const flash = document.createElement("div");
+      flash.className = "triple-flash";
+      document.body.appendChild(flash);
+      setTimeout(() => flash.remove(), 1150);
+
+      // 3枚をパルス発光
+      document.querySelectorAll(".flip-slot").forEach((slot) => {
+        slot.classList.add("triple-win");
+      });
+
+      // バナー表示（クリックで閉じる）
+      const oldBanner = document.querySelector(".triple-banner");
+      if (oldBanner) oldBanner.remove();
+      const banner = document.createElement("div");
+      banner.className = "triple-banner";
+      banner.textContent = `🎉 TRIPLE MATCH!! ${currentPull[0].card.name} 🎉`;
+      banner.title = "クリックで閉じる";
+      banner.addEventListener("click", () => banner.remove());
+      document.body.appendChild(banner);
     }
 
     function flipAll() {
@@ -1075,6 +1161,7 @@
     }
 
     function resetPack() {
+      document.querySelector(".triple-banner")?.remove();
       currentPull = [];
       revealRow.innerHTML = "";
       packScene.style.display = "block";
