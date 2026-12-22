@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XARVER Card Pack Opener</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #141923;
+      --panel-border: #262f40;
+      --text: #f3f4f6;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --danger: #f43f5e;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: radial-gradient(circle at top, #172033 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .app {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 16px 64px;
+    }
+
+    /* ========== ヘッダー・ナビ ========== */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--panel-border);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: 0.06em;
+    }
+
+    .brand p {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+    }
+
+    .tab-btn {
+      border: 1px solid var(--panel-border);
+      background: var(--panel);
+      color: var(--text);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.2s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #081018;
+      border-color: var(--accent);
+    }
+
+    .tab-btn:hover:not(.active) {
+      border-color: #475569;
+    }
+
+    .view {
+      display: none;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    /* ========== 開封エリア（赤光彩＋上が切れて消える演出） ========== */
+    .pack-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      padding: 20px 0 12px;
+    }
+
+    .pack-scene {
+      position: relative;
+      width: 240px;
+      aspect-ratio: 2.5 / 3.8;
+    }
+
+    .pack-wrapper {
+      width: 100%;
+      height: 100%;
+      border-radius: 16px;
+      position: relative;
+      cursor: pointer;
+      overflow: hidden;
+      border: 2px solid #ef4444;
+      background: linear-gradient(145deg, #2a1218, #0f172a);
+      box-shadow:
+        0 0 22px rgba(239, 68, 68, 0.55),
+        0 0 46px rgba(220, 38, 38, 0.32),
+        0 18px 40px rgba(0, 0, 0, 0.6);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: packRedGlow 2.4s ease-in-out infinite;
+    }
+
+    .pack-wrapper:hover {
+      transform: translateY(-6px) scale(1.03);
+      box-shadow:
+        0 0 28px rgba(248, 113, 113, 0.8),
+        0 0 60px rgba(239, 68, 68, 0.48),
+        0 24px 48px rgba(0, 0, 0, 0.65);
+    }
+
+    .pack-wrapper img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .pack-fallback {
+      text-align: center;
+      padding: 20px;
+    }
+
+    .pack-fallback strong {
+      display: block;
+      font-size: 24px;
+      letter-spacing: 0.12em;
+      margin-bottom: 8px;
+      color: #fecaca;
+    }
+
+    .pack-fallback span {
+      font-size: 12px;
+      color: #fca5a5;
+    }
+
+    /* 切断ライン＆上半分飛散レイヤー */
+    .tear-line {
+      position: absolute;
+      left: -8%;
+      right: -8%;
+      top: 24%;
+      height: 4px;
+      background: linear-gradient(90deg, transparent, #ffedd5, #ff3b30, #ffedd5, transparent);
+      box-shadow: 0 0 14px #ef4444, 0 0 28px #f97316;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .pack-top-slice {
+      position: absolute;
+      inset: 0;
+      border-radius: 16px;
+      overflow: hidden;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 9;
+      clip-path: polygon(0% 0%, 100% 0%, 100% 25%, 52% 23%, 47% 27%, 0% 24%);
+    }
+
+    .pack-top-slice img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .pack-scene.opening .tear-line {
+      animation: tearFlash 0.35s ease-out forwards;
+    }
+
+    .pack-scene.opening .pack-top-slice {
+      opacity: 1;
+      animation: sliceFlyAway 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .pack-scene.opening .pack-wrapper {
+      animation: packBottomDrop 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      pointer-events: none;
+    }
+
+    @keyframes packRedGlow {
+      0%, 100% {
+        box-shadow:
+          0 0 20px rgba(239, 68, 68, 0.5),
+          0 0 42px rgba(220, 38, 38, 0.28),
+          0 18px 40px rgba(0, 0, 0, 0.6);
+      }
+      50% {
+        box-shadow:
+          0 0 30px rgba(248, 113, 113, 0.82),
+          0 0 64px rgba(239, 68, 68, 0.48),
+          0 18px 40px rgba(0, 0, 0, 0.6);
+      }
+    }
+
+    @keyframes tearFlash {
+      0%   { opacity: 0; transform: scaleX(0.4); }
+      35%  { opacity: 1; transform: scaleX(1.08); }
+      100% { opacity: 0; transform: scaleX(1.2); }
+    }
+
+    @keyframes sliceFlyAway {
+      0% {
+        transform: translate(0, 0) rotate(0deg);
+        opacity: 1;
+      }
+      100% {
+        transform: translate(28px, -110px) rotate(14deg);
+        opacity: 0;
+      }
+    }
+
+    @keyframes packBottomDrop {
+      0% {
+        clip-path: polygon(0% 24%, 47% 27%, 52% 23%, 100% 25%, 100% 100%, 0% 100%);
+        transform: translateY(0) scale(1);
+        opacity: 1;
+      }
+      45% {
+        clip-path: polygon(0% 24%, 47% 27%, 52% 23%, 100% 25%, 100% 100%, 0% 100%);
+        transform: translateY(10px) scale(1.03);
+        opacity: 1;
+      }
+      100% {
+        clip-path: polygon(0% 24%, 47% 27%, 52% 23%, 100% 25%, 100% 100%, 0% 100%);
+        transform: translateY(36px) scale(0.95);
+        opacity: 0;
+      }
+    }
+
+    .pack-hint {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .btn {
+      border: 1px solid var(--panel-border);
+      background: var(--panel);
+      color: var(--text);
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.2s ease;
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      color: #081018;
+      border-color: var(--accent);
+    }
+
+    .btn.danger {
+      border-color: rgba(244, 63, 94, 0.45);
+      color: #fda4af;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* ========== 3枚リビール＆マウス追従チルト ========== */
+    .reveal-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 24px;
+      margin-top: 8px;
+      min-height: 320px;
+    }
+
+    .flip-slot {
+      width: 220px;
+      aspect-ratio: 2.5 / 3.5;
+      perspective: 1000px;
+      cursor: pointer;
+      --tilt-x: 0deg;
+      --tilt-y: 0deg;
+      --mx: 50%;
+      --my: 50%;
+    }
+
+    .flip-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .flip-slot.flipped .flip-inner {
+      transform: rotateY(180deg);
+    }
+
+    .flip-slot.flipped.tilting .flip-inner {
+      transition: transform 0.08s ease-out;
+      transform: rotateY(180deg) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+    }
+
+    .flip-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      border-radius: 14px;
+    }
+
+    .flip-back {
+      background:
+        repeating-linear-gradient(
+          45deg,
+          rgba(255, 255, 255, 0.04) 0px,
+          rgba(255, 255, 255, 0.04) 6px,
+          transparent 6px,
+          transparent 12px
+        ),
+        linear-gradient(145deg, #1e293b, #0f172a);
+      border: 2px solid #475569;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+    }
+
+    .flip-back .mark {
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      color: #cbd5e1;
+    }
+
+    .flip-back .tap {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .flip-front {
+      transform: rotateY(180deg);
+    }
+
+    .card-meta {
+      margin-top: 8px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      min-height: 20px;
+    }
+
+    .new-pill {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      font-size: 10px;
+      border-radius: 999px;
+      background: #f43f5e;
+      color: #fff;
+      vertical-align: middle;
+    }
+
+    /* ========== カード本体 & レアリティ演出（SR/SSR同区分・XR最上位赤/オレンジ） ========== */
+    .card {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 2.5 / 3.5;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #14161c;
+      border: 2px solid #444;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+      isolation: isolate;
+      --mx: 50%;
+      --my: 50%;
+    }
+
+    .card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .card::before,
+    .card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: inherit;
+    }
+
+    /* カーソル追従スポットライト */
+    .card .cursor-sheen {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      background: radial-gradient(
+        circle at var(--mx) var(--my),
+        rgba(255, 255, 255, 0.34) 0%,
+        rgba(255, 255, 255, 0.08) 28%,
+        transparent 60%
+      );
+      mix-blend-mode: screen;
+    }
+
+    .flip-slot.flipped:hover .card .cursor-sheen,
+    .dex-item:not(.locked):hover .card .cursor-sheen,
+    .modal-body .card:hover .cursor-sheen {
+      opacity: 1;
+    }
+
+    .card-fallback {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 12px;
+      font-size: 13px;
+      color: #cbd5e1;
+      background: #1e2430;
+    }
+
+    .rarity-badge {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      z-index: 5;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.65);
+      color: #fff;
+      backdrop-filter: blur(4px);
+    }
+
+    .count-badge {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      z-index: 5;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.72);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    @keyframes shimmerSlide {
+      0%   { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+
+    @keyframes holoShift {
+      0%   { background-position: 0% 50%; }
+      50%  { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { filter: brightness(1); }
+      50%      { filter: brightness(1.2); }
+    }
+
+    /* R */
+    .rarity-R {
+      border-color: #6b7280;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+    }
+    .rarity-R .rarity-badge { border: 1px solid #9ca3af; }
+
+    /* RR */
+    .rarity-RR {
+      border-color: #cbd5e1;
+      box-shadow: 0 6px 20px rgba(203, 213, 225, 0.25);
+    }
+    .rarity-RR::before {
+      background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, 0.22) 50%, transparent 70%);
+      background-size: 200% 100%;
+      animation: shimmerSlide 4.5s linear infinite;
+    }
+    .rarity-RR .rarity-badge { color: #e2e8f0; border: 1px solid #cbd5e1; }
+
+    /* SR / SSR（同一光彩・同一レア区分） */
+    .rarity-SR,
+    .rarity-SSR {
+      border: 2.5px solid #f59e0b;
+      box-shadow: 0 0 18px rgba(245, 158, 11, 0.45), 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    .rarity-SR::before,
+    .rarity-SSR::before {
+      background: linear-gradient(115deg, transparent 25%, rgba(254, 240, 138, 0.38) 50%, transparent 75%);
+      background-size: 220% 100%;
+      mix-blend-mode: screen;
+      animation: shimmerSlide 3.2s ease-in-out infinite;
+    }
+    .rarity-SR .rarity-badge,
+    .rarity-SSR .rarity-badge {
+      background: linear-gradient(135deg, #b45309, #f59e0b);
+      color: #fff;
+    }
+
+    /* SRS */
+    .rarity-SRS {
+      border: 2.5px solid #38bdf8;
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.55), inset 0 0 12px rgba(56, 189, 248, 0.35);
+    }
+    .rarity-SRS::before {
+      background: linear-gradient(125deg, rgba(56, 189, 248, 0.18), rgba(167, 139, 250, 0.28), rgba(56, 189, 248, 0.18));
+      background-size: 250% 250%;
+      mix-blend-mode: color-dodge;
+      animation: holoShift 4s ease infinite;
+    }
+    .rarity-SRS::after {
+      background: linear-gradient(115deg, transparent 35%, rgba(224, 242, 254, 0.55) 50%, transparent 65%);
+      background-size: 220% 100%;
+      animation: shimmerSlide 2.6s linear infinite;
+    }
+    .rarity-SRS .rarity-badge { background: linear-gradient(135deg, #0284c7, #7c3aed); }
+
+    /* DR */
+    .rarity-DR {
+      border: 3px solid #f43f5e;
+      box-shadow: 0 0 24px rgba(244, 63, 94, 0.65), 0 0 42px rgba(159, 18, 57, 0.4);
+    }
+    .rarity-DR::before {
+      background: linear-gradient(130deg, rgba(244, 63, 94, 0.25), rgba(88, 28, 135, 0.35), rgba(251, 113, 133, 0.22), rgba(15, 23, 42, 0.25));
+      background-size: 300% 300%;
+      mix-blend-mode: screen;
+      animation: holoShift 3.5s ease infinite;
+    }
+    .rarity-DR::after {
+      background: linear-gradient(115deg, transparent 30%, rgba(255, 228, 230, 0.5) 50%, transparent 70%);
+      background-size: 220% 100%;
+      animation: shimmerSlide 2.8s ease-in-out infinite;
+    }
+    .rarity-DR .rarity-badge { background: linear-gradient(135deg, #881337, #f43f5e); }
+
+    /* UR */
+    .rarity-UR {
+      border: 3.5px solid transparent;
+      background:
+        linear-gradient(#14161c, #14161c) padding-box,
+        linear-gradient(135deg, #fff7d6, #facc15, #ffffff, #67e8f9, #e879f9, #fde047, #fff7d6) border-box;
+      background-size: auto, 350% 350%;
+      animation: holoShift 3s linear infinite, pulseGlow 2.4s ease-in-out infinite;
+      box-shadow: 0 0 28px rgba(250, 204, 21, 0.75), 0 0 50px rgba(103, 232, 249, 0.55), 0 0 70px rgba(232, 121, 249, 0.4);
+    }
+    .rarity-UR::before {
+      background:
+        repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.08) 0px, rgba(255, 255, 255, 0.08) 2px, transparent 2px, transparent 8px),
+        linear-gradient(125deg, rgba(255, 255, 255, 0.3), rgba(253, 224, 71, 0.32), rgba(103, 232, 249, 0.35), rgba(232, 121, 249, 0.35), rgba(255, 255, 255, 0.3));
+      background-size: auto, 320% 320%;
+      mix-blend-mode: color-dodge;
+      animation: holoShift 2.5s ease infinite;
+    }
+    .rarity-UR::after {
+      background: linear-gradient(115deg, transparent 28%, rgba(255, 255, 255, 0.85) 50%, transparent 72%);
+      background-size: 200% 100%;
+      animation: shimmerSlide 1.8s linear infinite;
+    }
+    .rarity-UR .rarity-badge {
+      background: linear-gradient(90deg, #facc15, #f472b6, #22d3ee);
+      color: #111827;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.7);
+    }
+
+    /* XR（最上位レア：赤〜オレンジ光彩） */
+    .rarity-XR {
+      border: 3.5px solid transparent;
+      background:
+        linear-gradient(#1b0b0b, #1b0b0b) padding-box,
+        linear-gradient(135deg, #ff1e1e, #ff6a00, #ffae00, #ff2e55, #ff8800, #ff1e1e) border-box;
+      background-size: auto, 360% 360%;
+      animation: holoShift 2.2s linear infinite, pulseGlow 1.9s ease-in-out infinite;
+      box-shadow:
+        0 0 28px rgba(255, 42, 42, 0.9),
+        0 0 54px rgba(255, 106, 0, 0.72),
+        0 0 84px rgba(239, 68, 68, 0.52);
+    }
+    .rarity-XR::before {
+      background:
+        repeating-linear-gradient(
+          -35deg,
+          rgba(255, 150, 60, 0.14) 0px,
+          rgba(255, 150, 60, 0.14) 3px,
+          transparent 3px,
+          transparent 10px
+        ),
+        linear-gradient(
+          125deg,
+          rgba(255, 30, 30, 0.36),
+          rgba(255, 115, 0, 0.4),
+          rgba(255, 200, 70, 0.25),
+          rgba(220, 38, 38, 0.38)
+        );
+      background-size: auto, 320% 320%;
+      mix-blend-mode: color-dodge;
+      animation: holoShift 2.1s ease infinite;
+    }
+    .rarity-XR::after {
+      background: linear-gradient(
+        115deg,
+        transparent 25%,
+        rgba(255, 237, 213, 0.9) 48%,
+        rgba(255, 94, 0, 0.45) 56%,
+        transparent 74%
+      );
+      background-size: 210% 100%;
+      animation: shimmerSlide 1.5s linear infinite;
+    }
+    .rarity-XR .rarity-badge {
+      background: linear-gradient(90deg, #dc2626, #f97316, #fb923c);
+      color: #fff7ed;
+      border: 1px solid #fed7aa;
+      box-shadow: 0 0 14px rgba(255, 106, 0, 0.9);
+    }
+
+    /* ========== 図鑑 ========== */
+    .dex-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding: 14px 16px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+    }
+
+    .dex-stats {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .dex-stats span { color: var(--accent); }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .filter-btn {
+      border: 1px solid var(--panel-border);
+      background: #0f141d;
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .filter-btn.active {
+      background: #e2e8f0;
+      color: #0f172a;
+      border-color: #e2e8f0;
+    }
+
+    .dex-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 16px;
+    }
+
+    .dex-item {
+      cursor: pointer;
+      transition: transform 0.12s ease-out;
+      transform-style: preserve-3d;
+    }
+
+    .dex-item.locked .card {
+      border-color: #27303f;
+      box-shadow: none;
+      background: #0f141d;
+    }
+
+    .dex-item.locked .card::before,
+    .dex-item.locked .card::after { display: none; }
+
+    .dex-item.locked img { filter: brightness(0.08) grayscale(1); }
+
+    .dex-item.locked .rarity-badge {
+      background: #1e293b;
+      color: #64748b;
+      border: 1px solid #334155;
+      box-shadow: none;
+    }
+
+    .dex-label {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ========== モーダル ========== */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 13, 0.8);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+
+    .modal.open { display: flex; }
+
+    .modal-body {
+      width: min(320px, 100%);
+      text-align: center;
+      perspective: 900px;
+    }
+
+    .modal-body .card {
+      transition: transform 0.12s ease-out, box-shadow 0.25s ease;
+    }
+
+    .modal-body h3 { margin: 14px 0 4px; font-size: 18px; }
+    .modal-body p { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <h1>XARVER CARD PACK</h1>
+        <p id="header-progress">全68枚 / 所持 0枚</p>
+      </div>
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="open">パック開封</button>
+        <button class="tab-btn" data-tab="dex">図鑑</button>
+      </div>
+    </header>
+
+    <section id="view-open" class="view active">
+      <div class="pack-stage">
+        <div id="pack-scene" class="pack-scene">
+          <div id="pack" class="pack-wrapper" title="クリックして開封">
+            <img
+              id="pack-img"
+              src="./assets/pack.png"
+              alt="カードパック"
+              onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"
+            />
+            <div class="pack-fallback" style="display:none;">
+              <strong>XARVER</strong>
+              <span>TAP TO OPEN<br />3 CARDS</span>
+            </div>
+          </div>
+          <div class="tear-line"></div>
+          <div class="pack-top-slice">
+            <img src="./assets/pack.png" alt="" onerror="this.style.display='none';" />
+          </div>
+        </div>
+        <div id="pack-hint" class="pack-hint">パックをタップして3枚開封！</div>
+        <div class="controls">
+          <button id="btn-flip-all" class="btn primary" disabled>すべてめくる</button>
+          <button id="btn-next-pack" class="btn" disabled>もう1パック開ける</button>
+        </div>
+      </div>
+
+      <div id="reveal-row" class="reveal-row"></div>
+    </section>
+
+    <section id="view-dex" class="view">
+      <div class="dex-toolbar">
+        <div class="dex-stats">
+          コンプ率: <span id="dex-percent">0%</span>（<span id="dex-owned">0</span> / <span id="dex-total">68</span>）
+        </div>
+        <div class="filter-row" id="filter-row"></div>
+        <button id="btn-reset" class="btn danger">図鑑リセット</button>
+      </div>
+      <div id="dex-grid" class="dex-grid"></div>
+    </section>
+  </div>
+
+  <div id="modal" class="modal">
+    <div class="modal-body">
+      <div id="modal-card-slot"></div>
+      <h3 id="modal-title"></h3>
+      <p id="modal-sub"></p>
+      <button id="modal-close" class="btn primary">閉じる</button>
+    </div>
+  </div>
+
+  <script>
+    const CARDS = [
+      { id: "alexa_R", memberId: "alexa", name: "alexa", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/alexa_R.png" },
+      { id: "ame_SR", memberId: "ame", name: "ame", rarity: "SR", rarityGroup: "SR/SSR", weight: 18, img: "./assets/cards/ame_SR.png" },
+      { id: "banisu_RR", memberId: "banisu", name: "banisu", rarity: "RR", rarityGroup: "RR", weight: 30, img: "./assets/cards/banisu_RR.png" },
+      { id: "berubo_SR", memberId: "berubo", name: "berubo", rarity: "SR", rarityGroup: "SR/SSR", weight: 18, img: "./assets/cards/berubo_SR.png" },
+      { id: "berubo_SRS", memberId: "berubo", name: "berubo", rarity: "SRS", rarityGroup: "SRS", weight: 10, img: "./assets/cards/berubo_SRS.png" },
+      { id: "daigo_SR", memberId: "daigo", name: "daigo", rarity: "SR", rarityGroup: "SR/SSR", weight: 18, img: "./assets/cards/daigo_SR.png" },
+      { id: "dorosi_RR", memberId: "dorosi", name: "dorosi", rarity: "RR", rarityGroup: "RR", weight: 30, img: "./assets/cards/dorosi_RR.png" },
+      { id: "enfp_R", memberId: "enfp", name: "enfp", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/enfp_R.png" },
+      { id: "entp_R", memberId: "entp", name: "entp", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/entp_R.png" },
+      { id: "esfp_R", memberId: "esfp", name: "esfp", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/esfp_R.png" },
+      { id: "he_SR", memberId: "he", name: "he", rarity: "SR", rarityGroup: "SR/SSR", weight: 18, img: "./assets/cards/he_SR.png" },
+      { id: "infp_R", memberId: "infp", name: "infp", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/infp_R.png" },
+      { id: "intp_R", memberId: "intp", name: "intp", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/intp_R.png" },
+      { id: "isfj_R", memberId: "isfj", name: "isfj", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/isfj_R.png" },
+      { id: "istj_R", memberId: "istj", name: "istj", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/istj_R.png" },
+      { id: "istp_R", memberId: "istp", name: "istp", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/istp_R.png" },
+      { id: "kakusei_R", memberId: "kakusei", name: "kakusei", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/kakusei_R.png" },
+      { id: "kanabi_R", memberId: "kanabi", name: "kanabi", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/kanabi_R.png" },
+      { id: "kikennajotai_R", memberId: "kikennajotai", name: "kikennajotai", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/kikennajotai_R.png" },
+      { id: "kimurasuabru_SRS", memberId: "kimurasuabru", name: "kimurasuabru", rarity: "SRS", rarityGroup: "SRS", weight: 10, img: "./assets/cards/kimurasuabru_SRS.png" },
+      { id: "kururu_R", memberId: "kururu", name: "kururu", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/kururu_R.png" },
+      { id: "kururu_SR", memberId: "kururu", name: "kururu", rarity: "SR", rarityGroup: "SR/SSR", weight: 18, img: "./assets/cards/kururu_SR.png" },
+      { id: "kururu_UR", memberId: "kururu", name: "kururu", rarity: "UR", rarityGroup: "UR", weight: 3, img: "./assets/cards/kururu_UR.png" },
+      { id: "maimero_RR", memberId: "maimero", name: "maimero", rarity: "RR", rarityGroup: "RR", weight: 30, img: "./assets/cards/maimero_RR.png" },
+      { id: "mametti_RR", memberId: "mametti", name: "mametti", rarity: "RR", rarityGroup: "RR", weight: 30, img: "./assets/cards/mametti_RR.png" },
+      { id: "miffy_RR", memberId: "miffy", name: "miffy", rarity: "RR", rarityGroup: "RR", weight: 30, img: "./assets/cards/miffy_RR.png" },
+      { id: "mike_SR", memberId: "mike", name: "mike", rarity: "SR", rarityGroup: "SR/SSR", weight: 18, img: "./assets/cards/mike_SR.png" },
+      { id: "mike_SRS", memberId: "mike", name: "mike", rarity: "SRS", rarityGroup: "SRS", weight: 10, img: "./assets/cards/mike_SRS.png" },
+      { id: "miku_RR", memberId: "miku", name: "miku", rarity: "RR", rarityGroup: "RR", weight: 30, img: "./assets/cards/miku_RR.png" },
+      { id: "miyagi_R", memberId: "miyagi", name: "miyagi", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/miyagi_R.png" },
+      { id: "nagayama_DR", memberId: "nagayama", name: "nagayama", rarity: "DR", rarityGroup: "DR", weight: 6, img: "./assets/cards/nagayama_DR.png" },
+      { id: "naruseneko_RR", memberId: "naruseneko", name: "naruseneko", rarity: "RR", rarityGroup: "RR", weight: 30, img: "./assets/cards/naruseneko_RR.png" },
+      { id: "naruto_R", memberId: "naruto", name: "naruto", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/naruto_R.png" },
+      { id: "nei_RR", memberId: "nei", name: "nei", rarity: "RR", rarityGroup: "RR", weight: 30, img: "./assets/cards/nei_RR.png" },
+      { id: "nekosi_SR", memberId: "nekosi", name: "nekosi", rarity: "SR", rarityGroup: "SR/SSR", weight: 18, img: "./assets/cards/nekosi_SR.png" },
+      { id: "nekosi_SRS", memberId: "nekosi", name: "nekosi", rarity: "SRS", rarityGroup: "SRS", weight: 10, img: "./assets/cards/nekosi_SRS.png" },
+      { id: "nomikai_R", memberId: "nomikai", name: "nomikai", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/nomikai_R.png" },
+      { id: "numa_SR", memberId: "numa", name: "numa", rarity: "SR", rarityGroup: "SR/SSR", weight: 18, img: "./assets/cards/numa_SR.png" },
+      { id: "numa_SRS", memberId: "numa", name: "numa", rarity: "SRS", rarityGroup: "SRS", weight: 10, img: "./assets/cards/numa_SRS.png" },
+      { id: "on_SR", memberId: "on", name: "on", rarity: "SR", rarityGroup: "SR/SSR", weight: 18, img: "./assets/cards/on_SR.png" },
+      { id: "penkasu2_SRS", memberId: "penkasu2", name: "penkasu2", rarity: "SRS", rarityGroup: "SRS", weight: 10, img: "./assets/cards/penkasu2_SRS.png" },
+      { id: "penkasu_SR", memberId: "penkasu", name: "penkasu", rarity: "SR", rarityGroup: "SR/SSR", weight: 18, img: "./assets/cards/penkasu_SR.png" },
+      { id: "rapurasu_RR", memberId: "rapurasu", name: "rapurasu", rarity: "RR", rarityGroup: "RR", weight: 30, img: "./assets/cards/rapurasu_RR.png" },
+      { id: "rei_DR", memberId: "rei", name: "rei", rarity: "DR", rarityGroup: "DR", weight: 6, img: "./assets/cards/rei_DR.png" },
+      { id: "REX_SRS", memberId: "rex", name: "REX", rarity: "SRS", rarityGroup: "SRS", weight: 10, img: "./assets/cards/REX_SRS.png" },
+      { id: "ripitoboru_R", memberId: "ripitoboru", name: "ripitoboru", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/ripitoboru_R.png" },
+      { id: "sanamaru_DR", memberId: "sanamaru", name: "sanamaru", rarity: "DR", rarityGroup: "DR", weight: 6, img: "./assets/cards/sanamaru_DR.png" },
+      { id: "SAZ_SR", memberId: "saz", name: "SAZ", rarity: "SR", rarityGroup: "SR/SSR", weight: 18, img: "./assets/cards/SAZ_SR.png" },
+      { id: "sekito2_SRS", memberId: "sekito2", name: "sekito2", rarity: "SRS", rarityGroup: "SRS", weight: 10, img: "./assets/cards/sekito2_SRS.png" },
+      { id: "sekito_SRS", memberId: "sekito", name: "sekito", rarity: "SRS", rarityGroup: "SRS", weight: 10, img: "./assets/cards/sekito_SRS.png" },
+      { id: "SUSURU_SSR", memberId: "susuru", name: "SUSURU", rarity: "SSR", rarityGroup: "SR/SSR", weight: 18, img: "./assets/cards/SUSURU_SSR.png" },
+      { id: "takesi_SRS", memberId: "takesi", name: "takesi", rarity: "SRS", rarityGroup: "SRS", weight: 10, img: "./assets/cards/takesi_SRS.png" },
+      { id: "tamaran_R", memberId: "tamaran", name: "tamaran", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/tamaran_R.png" },
+      { id: "tenshi_DR", memberId: "tenshi", name: "tenshi", rarity: "DR", rarityGroup: "DR", weight: 6, img: "./assets/cards/tenshi_DR.png" },
+      { id: "todoaoi_RR", memberId: "todoaoi", name: "todoaoi", rarity: "RR", rarityGroup: "RR", weight: 30, img: "./assets/cards/todoaoi_RR.png" },
+      { id: "torikki_RR", memberId: "torikki", name: "torikki", rarity: "RR", rarityGroup: "RR", weight: 30, img: "./assets/cards/torikki_RR.png" },
+      { id: "tukki_SR", memberId: "tukki", name: "tukki", rarity: "SR", rarityGroup: "SR/SSR", weight: 18, img: "./assets/cards/tukki_SR.png" },
+      { id: "uh_R", memberId: "uh", name: "uh", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/uh_R.png" },
+      { id: "uni_SR", memberId: "uni", name: "uni", rarity: "SR", rarityGroup: "SR/SSR", weight: 18, img: "./assets/cards/uni_SR.png" },
+      { id: "uni_SRS", memberId: "uni", name: "uni", rarity: "SRS", rarityGroup: "SRS", weight: 10, img: "./assets/cards/uni_SRS.png" },
+      { id: "usopekodesyo_R", memberId: "usopekodesyo", name: "usopekodesyo", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/usopekodesyo_R.png" },
+      { id: "utyuneko_R", memberId: "utyuneko", name: "utyuneko", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/utyuneko_R.png" },
+      { id: "XALA2_SRS", memberId: "xala2", name: "XALA2", rarity: "SRS", rarityGroup: "SRS", weight: 10, img: "./assets/cards/XALA2_SRS.png" },
+      { id: "XALA_SR", memberId: "xala", name: "XALA", rarity: "SR", rarityGroup: "SR/SSR", weight: 18, img: "./assets/cards/XALA_SR.png" },
+      { id: "XALA_UR", memberId: "xala", name: "XALA", rarity: "UR", rarityGroup: "UR", weight: 3, img: "./assets/cards/XALA_UR.png" },
+      { id: "XR", memberId: "xr", name: "XR", rarity: "XR", rarityGroup: "XR", weight: 1, img: "./assets/cards/XR.png" },
+      { id: "yanikasu_R", memberId: "yanikasu", name: "yanikasu", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/yanikasu_R.png" },
+      { id: "zettyo_R", memberId: "zettyo", name: "zettyo", rarity: "R", rarityGroup: "R", weight: 45, img: "./assets/cards/zettyo_R.png" }
+    ];
+
+    const STORAGE_KEY = "xarver_card_collection_v2";
+    const FILTERS = ["ALL", "R", "RR", "SR/SSR", "SRS", "DR", "UR", "XR"];
+    let currentFilter = "ALL";
+    let currentPull = [];
+    let collection = loadCollection();
+
+    const packScene = document.getElementById("pack-scene");
+    const packEl = document.getElementById("pack");
+    const packHint = document.getElementById("pack-hint");
+    const revealRow = document.getElementById("reveal-row");
+    const btnFlipAll = document.getElementById("btn-flip-all");
+    const btnNextPack = document.getElementById("btn-next-pack");
+    const dexGrid = document.getElementById("dex-grid");
+    const filterRow = document.getElementById("filter-row");
+    const headerProgress = document.getElementById("header-progress");
+    const dexOwned = document.getElementById("dex-owned");
+    const dexTotal = document.getElementById("dex-total");
+    const dexPercent = document.getElementById("dex-percent");
+    const modal = document.getElementById("modal");
+
+    function loadCollection() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+      } catch {
+        return {};
+      }
+    }
+
+    function saveCollection() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(collection));
+      updateStats();
+    }
+
+    function updateStats() {
+      const ownedCount = CARDS.filter((c) => (collection[c.id] || 0) > 0).length;
+      const pct = Math.round((ownedCount / CARDS.length) * 100);
+      headerProgress.textContent = `全${CARDS.length}枚 / 所持 ${ownedCount}枚 (${pct}%)`;
+      dexOwned.textContent = ownedCount;
+      dexTotal.textContent = CARDS.length;
+      dexPercent.textContent = `${pct}%`;
+    }
+
+    function drawOneCard() {
+      const totalWeight = CARDS.reduce((sum, c) => sum + c.weight, 0);
+      let r = Math.random() * totalWeight;
+      for (const card of CARDS) {
+        r -= card.weight;
+        if (r <= 0) return card;
+      }
+      return CARDS[CARDS.length - 1];
+    }
+
+    function createCardHTML(card, count = 0, showCount = false) {
+      return `
+        <div class="card rarity-${card.rarity}">
+          <img
+            src="${card.img}"
+            alt="${card.name} ${card.rarity}"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+          />
+          <div class="card-fallback" style="display:none;">
+            <strong>${card.name}</strong>
+            <span>${card.rarity}</span>
+          </div>
+          <div class="cursor-sheen"></div>
+          <span class="rarity-badge">${card.rarity}</span>
+          ${showCount && count > 0 ? `<span class="count-badge">×${count}</span>` : ""}
+        </div>
+      `;
+    }
+
+    function attachTilt(el, getBaseTransform, maxDeg = 14) {
+      el.addEventListener("mousemove", (e) => {
+        const rect = el.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width;
+        const y = (e.clientY - rect.top) / rect.height;
+        const rotY = (x - 0.5) * maxDeg * 2;
+        const rotX = (0.5 - y) * maxDeg * 2;
+        const card = el.querySelector(".card") || el;
+        card.style.setProperty("--mx", `${(x * 100).toFixed(1)}%`);
+        card.style.setProperty("--my", `${(y * 100).toFixed(1)}%`);
+        el.style.transform = `${getBaseTransform()} rotateX(${rotX.toFixed(1)}deg) rotateY(${rotY.toFixed(1)}deg)`;
+      });
+
+      el.addEventListener("mouseleave", () => {
+        const card = el.querySelector(".card") || el;
+        card.style.setProperty("--mx", "50%");
+        card.style.setProperty("--my", "50%");
+        el.style.transform = getBaseTransform();
+      });
+    }
+
+    function openPack() {
+      if (packScene.classList.contains("opening")) return;
+      packScene.classList.add("opening");
+      packHint.textContent = "カードをタップして1枚ずつめくろう！";
+
+      currentPull = [];
+      for (let i = 0; i < 3; i++) {
+        const card = drawOneCard();
+        const isNew = !(collection[card.id] > 0);
+        collection[card.id] = (collection[card.id] || 0) + 1;
+        currentPull.push({ card, isNew, flipped: false });
+      }
+      saveCollection();
+
+      setTimeout(() => {
+        packScene.style.display = "none";
+        renderReveal();
+        btnFlipAll.disabled = false;
+        btnNextPack.disabled = false;
+      }, 560);
+    }
+
+    function renderReveal() {
+      revealRow.innerHTML = "";
+      currentPull.forEach((item, idx) => {
+        const wrap = document.createElement("div");
+        wrap.innerHTML = `
+          <div class="flip-slot" data-index="${idx}">
+            <div class="flip-inner">
+              <div class="flip-face flip-back">
+                <span class="mark">XARVER</span>
+                <span class="tap">TAP TO FLIP</span>
+              </div>
+              <div class="flip-face flip-front">
+                ${createCardHTML(item.card)}
+              </div>
+            </div>
+          </div>
+          <div class="card-meta" id="meta-${idx}"></div>
+        `;
+        const slot = wrap.querySelector(".flip-slot");
+        const inner = slot.querySelector(".flip-inner");
+        slot.addEventListener("click", () => flipCard(idx, slot));
+        attachTilt(inner, () => (item.flipped ? "rotateY(180deg)" : "rotateY(0deg)"), 13);
+        revealRow.appendChild(wrap);
+      });
+    }
+
+    function flipCard(idx, slotEl) {
+      const item = currentPull[idx];
+      if (!item || item.flipped) return;
+      item.flipped = true;
+      slotEl.classList.add("flipped");
+      const inner = slotEl.querySelector(".flip-inner");
+      inner.style.transform = "rotateY(180deg)";
+      const meta = document.getElementById(`meta-${idx}`);
+      if (meta) {
+        meta.innerHTML = `${item.card.name} (${item.card.rarity})${item.isNew ? '<span class="new-pill">NEW</span>' : ""}`;
+      }
+      if (currentPull.every((p) => p.flipped)) {
+        btnFlipAll.disabled = true;
+      }
+    }
+
+    function flipAll() {
+      document.querySelectorAll(".flip-slot").forEach((slot) => {
+        const idx = Number(slot.dataset.index);
+        flipCard(idx, slot);
+      });
+    }
+
+    function resetPack() {
+      currentPull = [];
+      revealRow.innerHTML = "";
+      packScene.style.display = "block";
+      packScene.classList.remove("opening");
+      packHint.textContent = "パックをタップして3枚開封！";
+      btnFlipAll.disabled = true;
+      btnNextPack.disabled = true;
+    }
+
+    function renderFilters() {
+      filterRow.innerHTML = "";
+      FILTERS.forEach((f) => {
+        const btn = document.createElement("button");
+        btn.className = `filter-btn ${currentFilter === f ? "active" : ""}`;
+        btn.textContent = f === "ALL" ? "すべて" : f;
+        btn.addEventListener("click", () => {
+          currentFilter = f;
+          renderFilters();
+          renderDex();
+        });
+        filterRow.appendChild(btn);
+      });
+    }
+
+    function renderDex() {
+      dexGrid.innerHTML = "";
+      const list = CARDS.filter(
+        (c) => currentFilter === "ALL" || c.rarityGroup === currentFilter
+      );
+      list.forEach((card) => {
+        const count = collection[card.id] || 0;
+        const owned = count > 0;
+        const item = document.createElement("div");
+        item.className = `dex-item ${owned ? "" : "locked"}`;
+        item.innerHTML = `
+          ${createCardHTML(card, count, true)}
+          <div class="dex-label">${owned ? card.name : "???"}</div>
+        `;
+        if (owned) {
+          item.addEventListener("click", () => openModal(card, count));
+          attachTilt(item, () => "", 10);
+        }
+        dexGrid.appendChild(item);
+      });
+    }
+
+    function openModal(card, count) {
+      const slot = document.getElementById("modal-card-slot");
+      slot.innerHTML = createCardHTML(card, count, true);
+      const modalCard = slot.querySelector(".card");
+      if (modalCard) attachTilt(modalCard, () => "", 12);
+      document.getElementById("modal-title").textContent = card.name;
+      document.getElementById("modal-sub").textContent = `レアリティ: ${card.rarity}（区分: ${card.rarityGroup}） / 所持数: ${count}枚`;
+      modal.classList.add("open");
+    }
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+        btn.classList.add("active");
+        const target = btn.dataset.tab;
+        document.getElementById(`view-${target}`).classList.add("active");
+        if (target === "dex") renderDex();
+      });
+    });
+
+    packEl.addEventListener("click", openPack);
+    btnFlipAll.addEventListener("click", flipAll);
+    btnNextPack.addEventListener("click", resetPack);
+    document.getElementById("modal-close").addEventListener("click", () => modal.classList.remove("open"));
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) modal.classList.remove("open");
+    });
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      if (!confirm("図鑑データをすべてリセットしますか？")) return;
+      collection = {};
+      saveCollection();
+      renderDex();
+    });
+
+    updateStats();
+    renderFilters();
+    renderDex();
+  </script>
+</body>
+</html>
